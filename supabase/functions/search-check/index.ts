@@ -164,15 +164,18 @@ async function scan(rawUrl: string, given?: unknown) {
     const B = b.filter((h) => !baseline.has(h));
     if (!A.length) return { ...t, status: "skip" as const, controlCount: 0, variantCount: B.length };
     const overlap = A.filter((h) => B.includes(h)).length;
-    const need = Math.ceil(Math.min(A.length, Math.max(B.length, 1)) * 0.5);
-    const top = A.slice(0, 3);
-    const pass = B.length > 0 && (overlap >= need || top.every((h) => B.slice(0, 10).includes(h)));
+    // 上位5件のうち、元の検索（カタカナ等）と同じ商品が何件あるか
+    const need = Math.min(5, A.length);
+    const hit = B.slice(0, 5).filter((h) => A.includes(h)).length;
+    const pass = B.length > 0 && hit >= Math.ceil(need * 0.6);
     return {
       ...t,
       status: pass ? "pass" as const : "fail" as const,
       controlCount: A.length,
       variantCount: B.length,
       overlap,
+      hit,
+      need,
       controlTop: A.slice(0, 3),
       variantTop: B.slice(0, 3),
     };

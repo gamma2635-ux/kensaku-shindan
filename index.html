@@ -53,7 +53,7 @@ button:disabled{opacity:.6;cursor:wait}
 <section class="hero"><div class="w">
   <div>
     <h1>お客様が「ひらがな」で検索したとき、商品は見つかっていますか？</h1>
-    <p>Shopify の標準検索は、カタカナの商品名をひらがなで探すと見つからないことがあります。ストアのURLを入れるだけで、実際の商品を使って自動でテストします。</p>
+    <p>Shopify の標準検索では、カタカナの商品名をひらがなで探すと、関係の薄い商品が上位に並んだり、見つからなかったりします。ストアのURLを入れるだけで、実際の商品を使って自動でテストします。</p>
     <form id="f">
       <input id="u" name="url" inputmode="url" autocomplete="url" placeholder="例：shop.example.jp" aria-label="ストアのURL" required>
       <button id="go" type="submit">無料で診断する</button>
@@ -64,7 +64,7 @@ button:disabled{opacity:.6;cursor:wait}
     <h3>診断結果の例（実在のストアで測定した内容です）</h3>
     <div class="pair">
       <div class="q"><small>カタカナで検索</small><b>コーンクリームポタージュ</b><span class="n num">4件</span><ul><li>コーンクリームポタージュ（正しい商品）</li></ul></div>
-      <div class="q bad"><small>ひらがなで検索</small><b>こーんくりーむぽたーじゅ</b><span class="n num">5件</span><ul><li>関係のないカップ麺が5件</li></ul></div>
+      <div class="q bad"><small>ひらがなで検索</small><b>こーんくりーむぽたーじゅ</b><span class="n num">4件</span><ul><li>4件すべて関係のないカップ麺</li></ul></div>
     </div>
     <p class="tag">2026年12月、日本の Shopify ストア 30店で測定：ひらがな検索で商品が見つからないケースがあったストアは 29店中27店。</p>
   </div>
@@ -171,7 +171,7 @@ function list(items) {
 function render(r) {
   const label = { pass: "OK", fail: "要改善", skip: "判定外", error: "取得失敗" };
   const head = r.failed
-    ? `<h2>${r.tested}件のテストのうち <span class="err">${r.failed}件</span> で、お客様が商品を見つけられない可能性があります</h2>`
+    ? `<h2>${r.tested}件のテストのうち <span class="err">${r.failed}件</span> で、お客様が目的の商品にたどり着きにくい状態です</h2>`
     : `<h2>テストした${r.tested}件はすべて問題ありませんでした</h2>`;
   out.innerHTML = `
     <div class="score"><div class="big num">${r.score}<small>/100</small></div>
@@ -182,7 +182,7 @@ function render(r) {
         <div><h4>元の検索語</h4><div class="kw">${esc(t.control)}</div>
           <div class="cnt">${t.controlCount ?? "-"}件ヒット</div>${list(t.controlTop)}</div>
         <div class="v"><h4>${esc(t.label)}</h4><div class="kw">${esc(t.variant)}</div>
-          <div class="cnt">${t.status === "fail" ? (t.variantCount ? `${t.variantCount}件ヒット（正しい商品は含まれず）` : "0件") : (t.variantCount ?? "-") + "件ヒット"}</div>${list(t.variantTop)}</div>
+          <div class="cnt">${t.variantCount ? (t.need ? `上位${t.need}件中、該当商品は${t.hit}件` : `${t.variantCount}件ヒット`) : "0件（何も表示されません）"}</div>${list(t.variantTop)}</div>
       </div>`).join("")}</div>
     ${signupHtml(r)}`;
   bindSignup();
