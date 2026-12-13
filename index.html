@@ -146,7 +146,7 @@ async function call(body) {
 }
 
 function list(items) {
-  return items && items.length ? "<ul>" + items.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>" : "";
+  return items && items.length ? "<ul>" + items.map((t) => "<li>" + esc(String(t).split(/\s[|｜]\s/)[0]) + "</li>").join("") + "</ul>" : "";
 }
 
 function render(r) {
