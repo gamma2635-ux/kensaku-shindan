@@ -77,18 +77,24 @@ function handlesFrom(html: string): string[] {
   const m = html.match(/<main[\s\S]*?<\/main>/i);
   const body = m ? m[0] : html;
   const out: string[] = [];
-  for (const x of body.matchAll(/\/products\/([a-z0-9%\-_.]+)/gi)) {
+  for (const x of body.matchAll(/href="[^"]*?\/products\/([a-z0-9%\-_.]+)(?:[?#"])/gi)) {
     const h = decodeURIComponent(x[1]).toLowerCase();
+    if (/\.(jpe?g|png|webp|gif|avif|svg|js|css)$/.test(h)) continue;
     if (!out.includes(h)) out.push(h);
   }
   return out;
 }
 
+const isChallenge = (html: string) => /Verifying your connection|cf-chl|challenge-platform|Just a moment\.\.\./i.test(html.slice(0, 20000));
+const cleanTitle = (s: string) => unesc(s).replace(/\s+/g, " ").split(/\s*[|｜]\s*| [–—-] /)[0].trim();
+
 async function search(origin: string, q: string): Promise<string[] | null> {
   try {
     const r = await get(`${origin}/search?type=product&options%5Bprefix%5D=last&q=${encodeURIComponent(q)}`);
     if (!r.ok) return null;
-    return handlesFrom(await r.text());
+    const html = await r.text();
+    if (isChallenge(html)) return null;
+    return handlesFrom(html);
   } catch {
     return null;
   }
@@ -143,7 +149,7 @@ async function scan(rawUrl: string) {
   if (!tests.length) return { error: "テストに使える商品名が見つかりませんでした（カタカナ・英数字・品番がない商品構成です）。" };
 
   const baseline = new Set((await search(finalOrigin, "zzqxjvwq")) || []);
-  const titleOf = new Map<string, string>(products.map((p) => [p.handle.toLowerCase(), p.title]));
+  const titleOf = new Map<string, string>(products.map((p) => [p.handle.toLowerCase(), cleanTitle(p.title)]));
 
   const results = await Promise.all(tests.map(async (t) => {
     const [a, b] = await Promise.all([search(finalOrigin, t.control), search(finalOrigin, t.variant)]);
@@ -174,7 +180,7 @@ async function scan(rawUrl: string) {
       const r = await get(`${finalOrigin}/products/${encodeURIComponent(h)}`, 8000);
       const html = await r.text();
       const t = (html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/) || html.match(/<title>([^<]+)<\/title>/) || [])[1];
-      if (t) titleOf.set(h, unesc(t).split(/ [|｜–-] /)[0]);
+      if (t && !isChallenge(html)) titleOf.set(h, cleanTitle(t));
     } catch { /* noop */ }
   }));
   for (const r of results as any[]) {
@@ -184,7 +190,7 @@ async function scan(rawUrl: string) {
 
   const judged = results.filter((r) => r.status === "pass" || r.status === "fail");
   if (!judged.length) {
-    return { error: "検索ページを読み取れませんでした。外部の検索アプリを使っているストアは、この診断では測定できません。" };
+    return { error: "検索ページを読み取れませんでした。外部の検索アプリやアクセス制限があるストアは、この診断では測定できません。" };
   }
   const fails = judged.filter((r) => r.status === "fail").length;
   const result = {
