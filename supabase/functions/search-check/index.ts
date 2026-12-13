@@ -100,7 +100,7 @@ async function search(origin: string, q: string): Promise<string[] | null> {
   }
 }
 
-async function scan(rawUrl: string) {
+async function scan(rawUrl: string, given?: unknown) {
   const origin = normalizeOrigin(rawUrl);
   if (!origin) return { error: "URLの形式が正しくありません。例：shop.example.jp" };
 
@@ -113,8 +113,14 @@ async function scan(rawUrl: string) {
 
   let products: Product[] = [];
   let finalOrigin = origin;
-  // 1) Atom フィード（/collections/all.atom）— products.json より制限されにくい
-  try {
+  // 0) ブラウザ側で取得した商品一覧（推奨経路）
+  if (Array.isArray(given)) {
+    products = (given as any[]).slice(0, 300).filter((p) => p && typeof p.handle === "string" && typeof p.title === "string")
+      .map((p) => ({ handle: String(p.handle).slice(0, 200), title: String(p.title).slice(0, 300),
+        variants: Array.isArray(p.skus) ? p.skus.slice(0, 20).map((s: unknown) => ({ sku: String(s).slice(0, 60) })) : [] }));
+  }
+  // 1) Atom フィード（/collections/all.atom）
+  if (!products.length) try {
     for (let page = 1; page <= 10 && products.length < 250; page++) {
       const r = await get(`${finalOrigin}/collections/all.atom?page=${page}`);
       if (page === 1) finalOrigin = new URL(r.url).origin;
@@ -190,7 +196,7 @@ async function scan(rawUrl: string) {
 
   const judged = results.filter((r) => r.status === "pass" || r.status === "fail");
   if (!judged.length) {
-    return { error: "検索ページを読み取れませんでした。外部の検索アプリやアクセス制限があるストアは、この診断では測定できません。" };
+    return { error: "検索ページを読み取れませんでした。外部の検索アプリやアクセス制限があるストアは、この診断では測定できません。", errors: results.filter((r) => r.status === "error").length, skipped: results.filter((r) => r.status === "skip").length };
   }
   const fails = judged.filter((r) => r.status === "fail").length;
   const result = {
@@ -209,7 +215,7 @@ async function scan(rawUrl: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  let body: Record<string, string> = {};
+  let body: Record<string, any> = {};
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
 
   if (body.action === "signup") {
@@ -222,6 +228,6 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
-  const out = await scan(body.url || "");
+  const out = await scan(body.url || "", (body as any).products);
   return json(out, "error" in out ? 422 : 200);
 });

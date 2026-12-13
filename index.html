@@ -145,6 +145,25 @@ async function call(body) {
   return r.json();
 }
 
+async function loadProducts(input) {
+  let s = String(input || "").trim();
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  let origin;
+  try { origin = "https://" + new URL(s).hostname; } catch { return null; }
+  try {
+    const out = [];
+    for (let page = 1; page <= 2; page++) {
+      const r = await fetch(`${origin}/products.json?limit=250&page=${page}`);
+      if (!r.ok) break;
+      const j = await r.json();
+      const ps = j.products || [];
+      for (const p of ps) out.push({ handle: p.handle, title: p.title, skus: (p.variants || []).map((v) => v.sku || "").filter(Boolean).slice(0, 20) });
+      if (ps.length < 250 || out.length >= 300) break;
+    }
+    return out.length ? out.slice(0, 300) : null;
+  } catch { return null; }
+}
+
 function list(items) {
   return items && items.length ? "<ul>" + items.map((t) => "<li>" + esc(String(t).split(/\s[|｜]\s/)[0]) + "</li>").join("") + "</ul>" : "";
 }
@@ -203,7 +222,8 @@ $("#f").addEventListener("submit", async (e) => {
   const tick = setInterval(() => { p = Math.min(92, p + (95 - p) * 0.08); const pb = $("#pb"); if (pb) pb.style.width = p + "%"; }, 600);
   out.scrollIntoView({ behavior: "smooth", block: "start" });
   try {
-    const r = await call({ action: "scan", url: $("#u").value });
+    const products = await loadProducts($("#u").value);
+    const r = await call({ action: "scan", url: $("#u").value, products });
     if (r.error) { out.innerHTML = `<div class="st"><p class="err" style="margin:0">${esc(r.error)}</p></div>`; }
     else { last = r; render(r); }
   } catch {
